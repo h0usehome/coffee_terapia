@@ -17,7 +17,8 @@ button:active:not(:disabled){transform:scale(.96)}
 #app{position:relative;isolation:isolate;max-width:480px;min-height:100vh;min-height:100dvh;margin:0 auto}
 #view{padding:calc(20px + var(--sat)) 16px calc(112px + var(--sab));display:flex;flex-direction:column;gap:20px}
 .snow{position:fixed;z-index:-1;inset:0;overflow:hidden;pointer-events:none;contain:strict}
-.snow i{position:absolute;top:-8px;left:var(--x);width:var(--sz);height:var(--sz);border-radius:50%;background:white;opacity:var(--a);animation:snowfall var(--speed) var(--delay) linear infinite}
+.snow i{position:absolute;top:-8px;left:var(--x);width:var(--sz);height:var(--sz);border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(102,68,48,.34);opacity:var(--a);animation:snowfall var(--speed) var(--delay) linear infinite}
+:root[data-theme=dark] .snow i{box-shadow:none}
 .snow.paused i{animation-play-state:paused}
 @keyframes snowfall{to{transform:translate3d(var(--drift),calc(100vh + 12px),0)}}
 @media(prefers-reduced-motion:reduce){.snow{display:none}.snow i{animation:none}}
@@ -3007,11 +3008,11 @@ try{window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",
 if(inTg)tg.BackButton.onClick(()=>{back();render()});
 function showSnow(){
   const snow=$("#snow"), today=EventRules.dayAt(Date.now());
-  snow.hidden=!SEASONAL_SNOW||today<"2026-12-01"||today>"2027-01-07";
+  snow.hidden=!SEASONAL_SNOW||today>"2027-01-07";
   if(!snow.hidden&&!snow.children.length){
     for(let i=0;i<24;i++){
       const flake=document.createElement("i");
-      flake.style.cssText=`--x:${(i*73)%100}%;--sz:${2+i%4}px;--a:${.28+(i%5)*.10};--speed:${13+(i*7)%13}s;--delay:-${(i*11)%23}s;--drift:${(i%2?1:-1)*(9+i%16)}px`;
+      flake.style.cssText=`--x:${(i*73)%100}%;--sz:${3+i%4}px;--a:${.5+(i%4)*.11};--speed:${13+(i*7)%13}s;--delay:-${(i*11)%23}s;--drift:${(i%2?1:-1)*(9+i%16)}px`;
       snow.append(flake);
     }
   }
