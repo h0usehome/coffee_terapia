@@ -14,8 +14,21 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Manrope,system
 button,input{font-family:inherit}
 button{color:inherit;cursor:pointer;transition:transform .12s ease,background-color .2s,opacity .2s}
 button:active:not(:disabled){transform:scale(.96)}
-#app{max-width:480px;min-height:100vh;min-height:100dvh;margin:0 auto}
+#app{position:relative;isolation:isolate;max-width:480px;min-height:100vh;min-height:100dvh;margin:0 auto}
 #view{padding:calc(20px + var(--sat)) 16px calc(112px + var(--sab));display:flex;flex-direction:column;gap:20px}
+.snow{position:fixed;z-index:-1;inset:0;overflow:hidden;pointer-events:none;contain:strict}
+.snow i{position:absolute;top:-8px;left:var(--x);width:var(--sz);height:var(--sz);border-radius:50%;background:white;opacity:var(--a);animation:snowfall var(--speed) var(--delay) linear infinite}
+.snow.paused i{animation-play-state:paused}
+@keyframes snowfall{to{transform:translate3d(var(--drift),calc(100vh + 12px),0)}}
+@media(prefers-reduced-motion:reduce){.snow{display:none}.snow i{animation:none}}
+.noanim .snow{display:none}.noanim .snow i{animation:none}
+.event-card{padding:0;overflow:hidden}
+.event-body{padding:16px 18px}
+.event-card.past .ncv img{filter:saturate(.72)}
+.event-copy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.event-links{display:flex;gap:8px;flex-wrap:wrap}
+.event-links .ch{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#menu-categories{scroll-snap-type:none}
 #view.sub{padding-bottom:calc(32px + var(--sab))}
 .sec{display:flex;flex-direction:column;gap:12px}.st{font-family:Unbounded,sans-serif;font-weight:600;font-size:16px;line-height:1.2;margin:0}
 .h{font-family:Unbounded,sans-serif;font-weight:600;font-size:22px;margin:0;line-height:1.2}
@@ -77,7 +90,7 @@ button.k{font-size:16px;line-height:1.35}
 </style>
 </head>
 <body>
-<div id="app"><main id="view"></main><nav class="t" id="tabs" aria-label="Разделы"></nav></div>
+<div id="app"><div id="snow" class="snow" aria-hidden="true" hidden></div><main id="view"></main><nav class="t" id="tabs" aria-label="Разделы"></nav></div>
 <script>/* qrcode-generator 1.4.4 (MIT), Kazuhiko Arase */
 //---------------------------------------------------------------------
 //
@@ -2378,11 +2391,15 @@ var qrcode = function() {
 }));
 
 </script>
+<script src="event-rules.js"></script>
+<script src="december-2026.js"></script>
 <script>
 /* ===== Настройки кофейни (замените на свои) ===== */
 const ADDR="Минск, улица Кирилла Туровского, 24";           /* адрес для поиска в картах */
 const ADDR_COPY="Минск, улица Кирилла Туровского, 24, пом. 209";  /* адрес для копирования */
 const COORDS=[53.931015,27.653107];  /* точные координаты [широта, долгота], например [53.9006, 27.5590]: тогда маршрут строится точно в эту точку */
+const INSTAGRAM_URL="https://www.instagram.com/coffee_terapia/";
+const SEASONAL_SNOW=true; // Сезонное оформление можно выключить здесь.
 const EDA_URL="https://eda.yandex.ru/restaurant/terapiya_p6t45";
 const YA_OID="198130812011";  /* ID организации в Яндекс Картах: маршрут заканчивается именно в кофейне, а не у дома */
 const YA_ORG="https://yandex.by/maps/org/terapiya/"+YA_OID+"/";    /* ссылка на страницу кофейни в Яндекс Картах (необязательно) */
@@ -2524,8 +2541,22 @@ if(c&&(c.ts||0)>(DB.ts||0)){{const k={cups:DB.cups,visits:DB.visits,hist:DB.hist
 else if(DB.ts||DB.cups||DB.visits.length||Object.keys(DB.book).length){if(!DB.ts)DB.ts=1;cloud.setItem("tdb",JSON.stringify(DB))}}catch(e){}})}
 /* Контент (новости, меню, вечера). Сейчас хранится на устройстве. С сервером этот блок заменяется запросами к API. */
 let NEWS=[{id:"n1",title:"Музыкальный вечер 19 ноября",text:"Живая музыка в кофейне. Места ограничены, запишитесь заранее в разделе «Вечера».",date:"2026-11-16",pin:1,art:"music"},{id:"n2",title:"Обеды с 12:00",text:"Полезная тарелка по будням с 12:00, пока не съедят.",date:"2026-11-10",pin:0,art:"plate"},{id:"n3",title:"Осенние напитки",text:"Загляните за сезонными напитками. Подробности скоро.",date:"2026-11-03",pin:0,art:"latte"}];
+/* Записи с сервера имеют приоритет. Записи архива остаются в данных. */
+function mergeDecember(records, defaults, key){
+  const merged=new Map(records.map(x=>[x.id,x]));
+  for(const seed of defaults){
+    if(merged.has(seed.id)||records.some(x=>x.seedId===seed.id))continue;
+    const match=records.find(x=>!x.seedId&&x.title===seed.title
+      && (key==="news" || x.date===seed.date));
+    if(match)merged.set(match.id,{...seed,...match,seedId:seed.id});
+    else merged.set(seed.id,seed);
+  }
+  return [...merged.values()];
+}
+const program=(records,key)=>mergeDecember(records,DECEMBER_2026[key],key);
 const CTK=inTg?"tct3":"tct2"; /* в Telegram это кэш серверных данных, вне Telegram — локальные правки */
 {const c=LS.g(CTK,null);if(c){if(c.menu)MENU=c.menu;if(c.events)EVENTS=c.events;if(c.news)NEWS=c.news}}
+EVENTS=program(EVENTS,"events");NEWS=program(NEWS,"news");
 const CT=()=>({menu:MENU,events:EVENTS,news:NEWS});
 const CTD={news:()=>NEWS,events:()=>EVENTS,menu:()=>MENU};
 function pushCT(k){if(!inTg)return Promise.resolve();return api("setcontent",{key:k,data:CTD[k]()}).then(r=>{if(r&&r.error)toast(r.error)}).catch(()=>toast("Не удалось сохранить на сервере. Проверьте связь"))}
@@ -2580,7 +2611,9 @@ const menuCard=x=>`<div class="pc"><div class="pic">${artSvg(x.art)}${x.img?`<im
 /* ===== Данные ===== */
 const pos=()=>DB.cups?((DB.cups-1)%CUPS_MAX)+1:0;
 function streak(){const w=new Set(DB.visits.map(widx));let c=widx(day()),n=0;if(!w.has(c))c--;while(w.has(c)){n++;c--}return n}
-const nextEv=()=>EVENTS.find(e=>e.date>=day())||EVENTS[0];
+const eventsAt=(now=Date.now())=>EVENTS.filter(e=>!e.hidden).slice().sort(EventRules.compare)
+  .map(e=>({event:e,status:EventRules.status(e,now)}));
+
 let OTHERS={};
 const taken=e=>e.occ==="all"?ALL:[...new Set([...(e.occ||[]),...(OTHERS[e.id]||[])])];
 const left=e=>ALL.length-taken(e).length-(DB.book[e.id]||[]).length;
@@ -2588,9 +2621,9 @@ const api=(action,extra)=>fetch(API,{method:"POST",headers:{"Content-Type":"appl
 let STAFF=!!LS.g("tstaff",0),SCONF=true,BUSY=false;
 function applyMe(m){DB.cups=m.cups;DB.visits=m.visits;DB.hist=m.hist;STAFF=!!m.staff;SCONF=!!m.staffConfigured;LS.s("tstaff",STAFF?1:0);save()}
 function applyContent(r){if(!r)return;const c=r.content||{};
-if(Array.isArray(c.news))NEWS=c.news;if(Array.isArray(c.events))EVENTS=c.events;if(c.menu&&typeof c.menu==="object"&&!Array.isArray(c.menu))MENU=c.menu;
+if(Array.isArray(c.news))NEWS=program(c.news,"news");if(Array.isArray(c.events))EVENTS=program(c.events,"events");if(c.menu&&typeof c.menu==="object"&&!Array.isArray(c.menu))MENU=c.menu;
 OTHERS=r.others||{};const b={};Object.keys(r.mine||{}).forEach(k=>{const a=r.mine[k].filter(x=>ALL.includes(x));if(a.length)b[k]=a});DB.book=b;
-LS.s(CTK,CT());save();
+LS.s(CTK,CT());save();scheduleEventRefresh();
 if(STAFF)["news","events","menu"].forEach(k=>{if(!c[k])pushCT(k)})} /* первый вход сотрудника: загружаем стартовые данные на сервер */
 /* Фоновые обновления не перерисовывают открытую форму: иначе несохранённый текст пропадает */
 const softRender=()=>{if(S.sub==="form")return;render()};
@@ -2637,12 +2670,62 @@ HALL.seats.forEach(q=>{const id=q[0],st=adm?(adm.has(id)?"s":o.has(id)?"o":"f"):
 g+=`<g ${adm?"":`data-seat="${id}"`} data-st="${st}" ${adm?"":`role="button" tabindex="0"`} aria-label="Место ${id}, ${st==="s"?"выбрано":st==="o"?"занято":"свободно"}"><circle cx="${q[1]}" cy="${q[2]}" r="13" fill="transparent"/>${sg(q[1],q[2],st)}</g>`});
 return `<div style="border:1px solid var(--bd);border-radius:22px;overflow-x:auto;background:var(--card);-webkit-overflow-scrolling:touch"><svg viewBox="${vb.join(" ")}" width="${Math.round(vb[2]*1.15)}" height="${Math.round(vb[3]*1.15)}" style="display:block;max-width:none">${g}</svg></div><div class="m" style="text-align:center">${adm?"Карту можно прокрутить вбок":"Нажмите на место или на стол целиком. Карту можно прокрутить вбок"}</div>`}
 const lg=(s,t)=>`<div class="row" style="gap:6px"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${sg(12,12,s)}</svg><span class="m">${t}</span></div>`;
-function evCard(e){const d=dd(e.date),b=DB.book[e.id],l=left(e);
-const act=b?`<button class="bt o" data-act="ev" data-p="${e.id}">Изменить запись</button>`:l>0?`<button class="bt" data-act="ev" data-p="${e.id}">Записаться</button>`:DB.wait[e.id]?`<button class="bt o" disabled>Вы в листе ожидания</button>`:`<button class="bt o" data-act="wait" data-p="${e.id}">В лист ожидания</button>`;
-return `<div class="k col"><div class="row"><div class="dt"><b>${d.n}</b><span>${d.ms}</span></div><div><b>${esc(e.title)}</b><div class="m">${e.tag?esc(e.tag)+" · ":""}${d.w}, ${e.time} · ${b?"вы записаны, мест: "+b.length:l>0?"свободно мест: "+l:"мест нет"}</div></div></div>${e.desc?`<div style="font-size:14px;line-height:1.5;white-space:pre-line;color:var(--ink)">${esc(e.desc)}</div>`:""}${act}</div>`}
+const isInstagram=url=>/^https:\/\/www\.instagram\.com\/[\w.]+\/?$/.test(url);
+const eventType={music:"Музыкальный вечер",workshop:"Мастер-класс",creative:"Творческий вечер"};
+const eventStatus={upcoming:"Предстоящее",live:"Сейчас проходит",ended:"Мероприятие завершено"};
+const findEvent=id=>EVENTS.find(e=>e.id===id&&!e.hidden);
+function eventDate(e){
+  const d=dd(e.date);
+  return d.n+" "+d.m+" · "+(e.time||"время уточняется");
+}
+function eventActions(e, status){
+  if(status==="ended")return "";
+  const id=esc(e.id);
+  if(EventRules.bookingMethod(e)==="direct")return `<button class="bt" data-act="direct" data-p="${id}">Записаться в Direct</button>`;
+  if(!EventRules.canBook(e))return "";
+  if(DB.book[e.id])return `<button class="bt o" data-act="ev" data-p="${id}">Изменить запись</button>`;
+  if(left(e)>0)return `<button class="bt" data-act="ev" data-p="${id}">Забронировать столик</button>`;
+  if(DB.wait[e.id])return '<button class="bt o" disabled>Вы в листе ожидания</button>';
+  return `<button class="bt o" data-act="wait" data-p="${id}">В лист ожидания</button>`;
+}
+function evCard(e, status=EventRules.status(e)){
+  return `<article class="k event-card ${status==="ended"?"past":""}">${e.img?cover(e):""}<div class="col event-body">
+  <div><div class="m">${esc(eventDate(e))} · ${eventStatus[status]}</div>
+  <b>${esc(e.title)}</b>${e.price?`<div class="m">${esc(e.price)}</div>`:""}</div>
+  ${e.summary||e.tag?`<div class="m">${esc(e.summary||e.tag)}</div>`:""}
+  <button class="bt o" data-act="eventopen" data-p="${esc(e.id)}">Подробнее</button>
+  ${eventActions(e,status)}</div></article>`;
+}
+function eventSection(title, rows){
+  return `<section class="sec"><h2 class="st">${title}</h2>${rows.map(({event,status})=>evCard(event,status)).join("")}</section>`;
+}
+function formatDuration(max,min){
+  const inHours=max%30===0&&(!min||min%30===0);
+  const format=minutes=>inHours?String(minutes/60).replace(".",","):String(minutes);
+  return (min?`${format(min)}–`:"")+format(max)+(inHours?" ч":" мин");
+}
+function homeEvents(){
+  const active=eventsAt().filter(x=>x.status!=="ended").slice(0,3);
+  return active.length?`<section class="sec"><div class="row sb"><h2 class="st">Ближайшие мероприятия</h2><button class="ch" data-go="events">Все</button></div>${active.map(({event,status})=>evCard(event,status)).join("")}</section>`:"";
+}
+function eventDetail(e){
+  if(!e)return hdr("Мероприятие");
+  const status=EventRules.status(e), duration=e.durationMinutes;
+  const durationLabel=duration?formatDuration(duration,e.durationMinMinutes):"";
+  const endLabel=e.endTime?(e.endDate&&e.endDate!==e.date?`${dd(e.endDate).n} ${dd(e.endDate).m}, `:"")+e.endTime:"";
+  const links=Array.isArray(e.organizerLinks)?e.organizerLinks.filter(isInstagram):[];
+  const meta=[eventType[e.kind]||e.tag,e.price,durationLabel,endLabel&&"Окончание "+endLabel,e.age].filter(Boolean);
+  return `${hdr(esc(e.title))}<article class="k event-card">${e.img?cover(e):""}<div class="col event-body">
+  <div class="m">${esc(eventDate(e))} · ${eventStatus[status]}</div>
+  ${meta.length?`<div class="m">${meta.map(esc).join(" · ")}</div>`:""}
+  ${e.desc||e.summary?`<div class="event-copy">${esc(e.desc||e.summary)}</div>`:""}
+  ${e.organizer?`<div class="m">Организатор · ${esc(e.organizer)}</div>`:""}
+  ${links.length?`<div class="event-links">${links.map(link=>`<button class="ch" data-act="instagram" data-p="${esc(link)}">@${esc(new URL(link).pathname.split("/")[1])}</button>`).join("")}</div>`:""}
+  ${eventActions(e,status)}</div></article>`;
+}
 
 const V={
-home:()=>{const c=pos(),nx=c<5?5:c<10?10:c<15?15:5,l=nx-c,u=inTg&&tg.initDataUnsafe&&tg.initDataUnsafe.user,st=streak(),ev=nextEv(),d=dd(ev.date),b=DB.book[ev.id],cw=widx(day());
+home:()=>{const c=pos(),nx=c<5?5:c<10?10:c<15?15:5,l=nx-c,u=inTg&&tg.initDataUnsafe&&tg.initDataUnsafe.user,st=streak(),cw=widx(day());
 const w=new Set(DB.visits.map(widx)),lw=w.has(cw)?cw:cw-1,p0=st>6?lw-5:lw-st+1,pills=[0,1,2,3,4,5].map(i=>st>0&&w.has(p0+i)?`<div class="pill f">${ic(CHECK,16,3)}</div>`:`<div class="pill e"></div>`).join("");
 const g=greet(u&&u.first_name?u.first_name:"");
 return `${mark}
@@ -2650,7 +2733,7 @@ return `${mark}
 <div class="dk col"><div class="row sb"><b style="font-size:16px">Ваша карта</b><span class="m">${c} из ${CUPS_MAX} кружек</span></div><div class="bar"><i style="width:${c/CUPS_MAX*100}%"></i></div>
 <div style="line-height:1.4">${!DB.cups?"Первая кружка ждёт вас":c===15?"Карта заполнена: заберите кофе в подарок":`Ещё ${l} ${pl(l,["кружка","кружки","кружек"])} — и награда: ${REW[nx]}`}</div><button class="bt l" data-go="card">Открыть карту</button></div>
 ${newsBlock()}
-<div class="sec"><h2 class="st">Ближайший вечер</h2><div class="k row"><div class="dt"><b>${d.n}</b><span>${d.ms}</span></div><div style="flex:1;min-width:0"><b>${esc(ev.title)}</b><div class="m" style="margin-top:2px">${ev.tag?esc(ev.tag)+" · ":""}${ev.time}${b?" · вы записаны":""}</div></div><button class="bt" style="width:auto;padding:0 16px;height:44px" data-go="events">${b?"Моя запись":"Запись"}</button></div></div>
+${homeEvents()}
 <div class="k col"><div class="row sb"><b>Серия визитов</b><span class="m">${st} ${pl(st,["неделя","недели","недель"])} подряд</span></div><div class="row" style="gap:6px">${pills}</div><div class="m" style="line-height:1.4">Заходите хотя бы раз в неделю, чтобы не прерывать серию</div></div>
 <div class="sec"><h2 class="st">Быстрые ссылки</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><button class="k" style="text-align:left;min-height:96px;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start" data-go="menu"><b style="font-size:17px">Меню</b><div class="m" style="margin-top:6px;font-size:13px;line-height:1.35">Кофе и обеды</div></button><button class="k" style="text-align:left;min-height:96px;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start" data-sub="route"><b style="font-size:17px">Как нас найти</b><div class="m" style="margin-top:6px;font-size:13px;line-height:1.35">Маршрут в Яндекс Картах</div></button></div></div>`},
 card:()=>{const c=pos(),h=DB.hist.slice(0,4).map(x=>`<div class="row sb" style="padding:10px 0;border-top:1px solid var(--bd)"><span style="font-size:14px">${x.n}</span><span class="m">${x.d}</span></div>`).join("");
@@ -2665,17 +2748,25 @@ ${S.msg?`<div class="msg ${S.msg[0]==="bad"?"bad":""}" role="status">${S.msg[1]}
 <input id="code" class="fi" aria-label="Код с чека" placeholder="TR-XXXXXX" value="${esc(S.code)}" autocomplete="off" autocapitalize="characters">
 <button class="bt o" style="height:52px" data-act="addcode">Добавить кружку</button>
 `,
-events:()=>`<div><h1 class="h">Вечера</h1><div class="m" style="margin-top:6px">Живая музыка в Терапии. Нужна запись, мест немного.</div></div>${EVENTS.map(evCard).join("")}`,
-seats:()=>{const e=EVENTS.find(x=>x.id===S.p),d=dd(e.date),n=S.sel.length;
+events:()=>{
+  const rows=eventsAt(), active=rows.filter(x=>x.status!=="ended"), past=rows.filter(x=>x.status==="ended").reverse();
+  return `<h1 class="h">Вечера</h1>${active.length?eventSection("Предстоящие и текущие",active):'<div class="m">Пока нет предстоящих мероприятий</div>'}${past.length?eventSection("Прошедшие",past):""}`;
+},
+eventitem:()=>eventDetail(findEvent(S.p)),
+seats:()=>{const e=findEvent(S.p);
+if(!EventRules.canBook(e))return eventDetail(e);
+const d=dd(e.date),n=S.sel.length;
 return `${hdr("Выбор мест")}<div class="dk" style="padding:12px 16px"><b>${esc(e.title)}${e.tag?" · "+esc(e.tag.toLowerCase()):""}</b><div class="m">${d.w}, ${d.n} ${d.m} · ${e.time}</div>${e.desc?`<div style="font-size:13px;line-height:1.45;margin-top:8px;white-space:pre-line">${esc(e.desc)}</div>`:""}</div>${mapSvg(e)}
 <div class="row sb">${lg("f","Свободно")}${lg("o","Занято")}${lg("s","Ваш выбор")}</div>
 <div class="k row sb" style="padding:12px 16px"><div><b>${n?(isWhole(S.sel)?"Стол "+tableOf(S.sel[0])+": "+n+" "+pl(n,["место","места","мест"]):"Выбрано: "+n+" "+pl(n,["место","места","мест"])):"Выберите место или стол"}</b><div class="m">${isWhole(S.sel)?"Бронируется весь стол сразу":"До "+MAXS+" мест или стол целиком"}</div></div>${n?'<button class="ch" data-act="clear">Сбросить</button>':""}</div>
 <div class="sticky"><button class="bt" style="height:52px;font-size:16px" data-act="book" ${n?"":"disabled"}>${n?(isWhole(S.sel)?"Забронировать стол "+tableOf(S.sel[0]):"Забронировать "+n+" "+pl(n,["место","места","мест"])):"Забронировать"}</button></div>`},
-done:()=>{const e=EVENTS.find(x=>x.id===S.p),d=dd(e.date),b=DB.book[e.id]||[];
+done:()=>{const e=findEvent(S.p);
+if(!e)return hdr("Моя запись");
+const d=dd(e.date),b=DB.book[e.id]||[];
 return `<h1 class="h">Вы записаны</h1><div class="dk"><b style="font-size:17px">${esc(e.title)}</b><div class="m" style="margin-top:4px">${d.w}, ${d.n} ${d.m} · ${e.time}</div><div class="m">${isWhole(b)?"Весь стол":"Мест: "+b.length} (${[...new Set(b.map(x=>x.slice(0,-1)))].map(t=>"стол "+t).join(", ")})</div></div>
 <div class="m" style="line-height:1.5">Если планы изменятся, отмените запись, чтобы места достались другим.</div><button class="bt" data-sub="route">Как добраться</button><button class="bt o" data-act="back">Готово</button><button class="bt o" style="border-color:var(--bd2);color:var(--mu)" data-act="cancel">Отменить запись</button>`},
-menu:()=>{if(!MENU[S.cat])S.cat=Object.keys(MENU)[0];return `<div><h1 class="h">Меню</h1><div class="m" style="margin-top:6px">Цены ориентировочные. Заказ у стойки.</div></div><div class="row hs" style="gap:8px">${Object.keys(MENU).map(k=>`<button class="ch ${k===S.cat?"on":""}" data-act="cat" data-p="${esc(k)}">${esc(k)}</button>`).join("")}</div>
-<div class="pg">${MENU[S.cat].map(menuCard).join("")||'<div class="m">В категории пока пусто</div>'}</div>
+menu:()=>{if(!MENU[S.cat])S.cat=Object.keys(MENU)[0];return `<div><h1 class="h">Меню</h1><div class="m" style="margin-top:6px">Цены ориентировочные. Заказ у стойки.</div></div><div id="menu-categories" class="row hs" role="group" aria-label="Категории меню" style="gap:8px">${Object.keys(MENU).map(k=>`<button class="ch ${k===S.cat?"on":""}" aria-pressed="${k===S.cat}" data-act="cat" data-p="${esc(k)}">${esc(k)}</button>`).join("")}</div>
+<div id="menu-products" class="pg">${menuProducts()}</div>
 <button class="k row sb" style="width:100%;text-align:left;cursor:pointer" data-act="eda"><div><b style="font-size:14px">Доставка</b><div class="m">Заказать в Яндекс Еде</div></div><span class="ch on">Открыть</span></button>`},
 route:()=>`${hdr("Как нас найти")}
 <div class="k" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 18px;text-align:center"><div style="width:64px;height:64px;border-radius:50%;background:var(--br);color:var(--on);display:flex;align-items:center;justify-content:center">${ic('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',30)}</div><b style="font-size:18px">Туровского, 24, пом. 209</b><div class="m">Минск · Маяк Минска</div></div>
@@ -2685,26 +2776,85 @@ route:()=>`${hdr("Как нас найти")}
 };
 
 
+function menuProducts(){
+  return (MENU[S.cat]||[]).map(menuCard).join("")||'<div class="m">В категории пока пусто</div>';
+}
+function selectCategory(key){
+  if(!Object.prototype.hasOwnProperty.call(MENU,key))return;
+  S.cat=key;
+  $("#menu-products").innerHTML=menuProducts();
+  $("#menu-categories").querySelectorAll("button").forEach(button=>{
+    const selected=button.dataset.p===key;
+    button.classList.toggle("on",selected);
+    button.setAttribute("aria-pressed",String(selected));
+  });
+}
+
 /* ===== Новости и админка ===== */
 const uid=()=>{const u=inTg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;return u?u.id:null};
 const isAdmin=()=>inTg?ADMINS.includes(uid())||STAFF:location.search.indexOf("admin=1")>=0;
-const sortN=()=>NEWS.slice().sort((a,b)=>(b.pin||0)-(a.pin||0)||b.date.localeCompare(a.date));
+const sortN=()=>NEWS.filter(x=>!x.hidden).sort((a,b)=>(b.pin||0)-(a.pin||0)||b.date.localeCompare(a.date));
 const cover=x=>`<div class="ncv">${artSvg(x.art||"cup")}${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">`:""}</div>`;
 const newsCard=(x,w)=>{const d=dd(x.date);return `<button class="k ${w?"nl":"nc"}" data-act="newsopen" data-p="${x.id}">${cover(x)}<div class="nb"><div class="m">${x.pin?"Закреплено · ":""}${d.n} ${d.ms}</div><b style="display:block">${esc(x.title)}</b><div class="m nt">${esc(x.text)}</div></div></button>`};
-const newsBlock=()=>{const n=sortN().slice(0,5);return n.length?`<div class="sec"><div class="row sb"><h2 class="st">Новости</h2>${NEWS.length>1?'<button class="ch" data-sub="news">Все</button>':""}</div><div class="row hs" style="align-items:stretch">${n.map(x=>newsCard(x)).join("")}</div></div>`:""};
+const newsBlock=()=>{const all=sortN(),n=all.slice(0,5);return n.length?`<div class="sec"><div class="row sb"><h2 class="st">Новости</h2>${all.length>1?'<button class="ch" data-sub="news">Все</button>':""}</div><div class="row hs" style="align-items:stretch">${n.map(x=>newsCard(x)).join("")}</div></div>`:""};
 const rowA=(t,sub,kind,i)=>`<div class="k row sb"><div style="min-width:0;flex:1"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t)}</b><div class="m">${sub}</div></div><button class="ch" data-act="aform" data-p="${kind}" data-i="${i}">Изменить</button><button class="ch" data-act="adel" data-p="${kind}" data-i="${i}">Удалить</button></div>`;
 const addBar=(k,l)=>`<div class="sticky"><button class="bt" data-act="aform" data-p="${k}" data-i="-1">${l}</button></div>`;
 const NOTE=`<div class="m" style="line-height:1.5">${inTg?"Изменения сохраняются на сервере и сразу видны всем гостям.":"Вне Telegram изменения хранятся только на этом устройстве."}</div>`;
-const FORMS={news:{t:"Новость",b:"anews",f:[["title","Заголовок","text"],["text","Текст","area"],["img","Ссылка на фото (необязательно)","text"],["pin","Закрепить вверху","bool"]]},item:{t:"Позиция меню",b:"amenu",f:[["name","Название","text"],["desc","Описание","text"],["price","Цена (число)","text"],["pv","Цены по размерам, например 7 | 8 (необязательно)","text"],["rub","Цена в рублях (иначе в комплиментах)","bool"],["vol","Объём или вес, например 200 мл","text"],["img","Ссылка на фото (необязательно)","text"]]},event:{t:"Вечер",b:"aevents",f:[["title","Название","text"],["tag","Исполнитель или формат","text"],["date","Дата","date"],["time","Время","text"],["desc","Описание вечера (программа, что взять с собой)","area"]]},cat:{t:"Новая категория",b:"amenu",f:[["name","Название","text"]]}};
-const src=(k,i)=>i<0?{}:k==="news"?Object.assign({},NEWS[i]):k==="event"?Object.assign({},EVENTS[i]):k==="item"?(x=>({name:x.n,desc:x.d,price:String(x.p).replace(".",","),pv:x.pv||"",rub:x.u==="r"?1:0,vol:x.v||"",img:x.img||"",art:x.art||""}))(MENU[S.acat][i]):{};
+const eventFields=[
+  ["title","Название","text"],["summary","Краткое описание","area"],["desc","Полное описание","area"],
+  ["img","Ссылка на фото","text"],["date","Дата начала","date"],["time","Время начала","time"],
+  ["endDate","Дата окончания","date"],["endTime","Время окончания","time"],
+  ["durationMinutes","Продолжительность в минутах","number"],["durationMinMinutes","Минимальная продолжительность для диапазона, в минутах","number"],
+  ["price","Стоимость","text"],["age","Возрастное ограничение","text"],["organizer","Организатор","text"],
+  ["organizerLinks","Ссылки на Instagram, по одной в строке","area"],["tag","Исполнитель или формат","text"],
+  ["kind","Тип мероприятия","select",Object.entries(eventType)],
+  ["booking","Способ записи","select",[["app","Бронирование столика"],["direct","Instagram Direct"]]]
+];
+const FORMS={news:{t:"Новость",b:"anews",f:[["title","Заголовок","text"],["text","Текст","area"],["img","Ссылка на фото (необязательно)","text"],["pin","Закрепить вверху","bool"],["action","Кнопка в новости","select",[["events","Смотреть мероприятия"]]]]},item:{t:"Позиция меню",b:"amenu",f:[["name","Название","text"],["desc","Описание","text"],["price","Цена (число)","text"],["pv","Цены по размерам, например 7 | 8 (необязательно)","text"],["rub","Цена в рублях (иначе в комплиментах)","bool"],["vol","Объём или вес, например 200 мл","text"],["img","Ссылка на фото (необязательно)","text"]]},event:{t:"Мероприятие",b:"aevents",f:eventFields},cat:{t:"Новая категория",b:"amenu",f:[["name","Название","text"]]}};
+const src=(k,i)=>i<0?{}:k==="news"?Object.assign({},NEWS[i]):k==="event"?{...EVENTS[i],booking:EventRules.bookingMethod(EVENTS[i]),organizerLinks:(EVENTS[i].organizerLinks||[]).join("\n")}:k==="item"?(x=>({name:x.n,desc:x.d,price:String(x.p).replace(".",","),pv:x.pv||"",rub:x.u==="r"?1:0,vol:x.v||"",img:x.img||"",art:x.art||""}))(MENU[S.acat][i]):{};
 const rf=()=>{FORMS[S.form.kind].f.forEach(f=>{if(f[2]!=="bool"){const el=$("#f_"+f[0]);if(el)S.form.v[f[0]]=el.value}})};
-function fsave(){rf();const F=S.form,v=F.v,i=F.i,k=F.kind,need=k==="news"?v.title:(k==="item"||k==="cat")?v.name:(v.title&&v.date);
+function fsave(){rf();const F=S.form,v=F.v,k=F.kind;
+const records=k==="event"?EVENTS:k==="news"?NEWS:null;
+const i=records&&F.i>=0?records.findIndex(x=>x.id===v.id&&!x.hidden):F.i;
+if(records&&F.i>=0&&i<0){S.msg=["bad","Эта запись была удалена. Вернитесь к списку."];return}
+const need=k==="news"?v.title:(k==="item"||k==="cat")?v.name:(v.title&&v.date);
 if(!String(need||"").trim()){S.msg=["bad","Заполните обязательные поля"];return}
-if(k==="news"){const o={id:v.id||"n"+Date.now(),title:v.title.trim(),text:(v.text||"").trim(),pin:v.pin?1:0,date:v.date||day(),img:(v.img||"").trim(),art:v.art||""};i>=0?NEWS[i]=o:NEWS.unshift(o)}
+if(k==="news"){const o={...v,id:v.id||"n"+Date.now(),title:v.title.trim(),text:(v.text||"").trim(),pin:v.pin?1:0,date:v.date||day(),img:(v.img||"").trim()};i>=0?NEWS[i]=o:NEWS.unshift(o)}
 else if(k==="item"){const a={n:v.name.trim(),d:(v.desc||"").trim(),p:parseFloat(String(v.price||"0").replace(",","."))||0,u:v.rub?"r":"k",v:(v.vol||"").trim(),img:(v.img||"").trim(),art:v.art||""};if((v.pv||"").trim())a.pv=v.pv.trim();i>=0?MENU[S.acat][i]=a:MENU[S.acat].push(a)}
-else if(k==="event"){const o={id:v.id||"e"+Date.now(),title:v.title.trim(),tag:(v.tag||"").trim(),date:v.date,time:(v.time||"19:00").trim(),desc:(v.desc||"").trim(),occ:v.occ||[]};i>=0?EVENTS[i]=o:EVENTS.push(o);EVENTS.sort((a,b)=>a.date.localeCompare(b.date))}
+else if(k==="event"){
+  const o={...v,id:v.id||"e"+Date.now(),occ:v.occ||[]};
+  for(const key of ["title","tag","summary","desc","img","price","age","organizer"])o[key]=(v[key]||"").trim();
+  o.durationMinutes=Number(v.durationMinutes)||0;
+  o.durationMinMinutes=Number(v.durationMinMinutes)||0;
+  o.organizerLinks=(v.organizerLinks||"").split(/\s+/).filter(Boolean);
+  if((v.endDate&&!v.endTime)||
+    (v.endTime&&!(EventRules.localInstant(v.endDate||v.date,v.endTime)>EventRules.localInstant(v.date,v.time||"00:00")))){
+    S.msg=["bad","Укажите окончание позже начала"];return;
+  }
+  if(o.durationMinutes<0||o.durationMinMinutes<0||o.durationMinMinutes>o.durationMinutes){
+    S.msg=["bad","Проверьте продолжительность"];return;
+  }
+  if(o.organizerLinks.some(url=>!isInstagram(url))){S.msg=["bad","Проверьте ссылки на Instagram"];return}
+  if(!v.booking||(!v.kind&&i<0)||(v.booking==="app"&&v.kind&&v.kind!=="music")){
+    S.msg=["bad","Выберите тип и способ записи. В приложении можно бронировать только музыкальные вечера."];return;
+  }
+  i>=0?EVENTS[i]=o:EVENTS.push(o);
+  scheduleEventRefresh();
+}
 else{const n=v.name.trim();if(!MENU[n])MENU[n]=[];S.acat=n}
 saveCT(k==="news"?"news":k==="event"?"events":"menu");S.sub=F.b;S.msg=null}
+function formField([key,label,type,options],v){
+  const value=v[key]||"";
+  if(key==="img"&&String(value).startsWith("data:"))return "";
+  if(type==="bool")return `<button class="ch ${value?"on":""}" data-act="ftog" data-p="${key}" style="align-self:flex-start">${label}${value?" · да":""}</button>`;
+  const id="f_"+key;
+  let input;
+  if(type==="select"){
+    input=`<select id="${id}" class="fl"><option value="">Выберите</option>${options.map(([option,name])=>`<option value="${option}" ${option===value?"selected":""}>${name}</option>`).join("")}</select>`;
+  }else if(type==="area")input=`<textarea id="${id}" class="fl" rows="5">${esc(value)}</textarea>`;
+  else input=`<input id="${id}" class="fl" type="${type}" ${type==="number"?'min="1" step="1"':""} value="${esc(value)}">`;
+  return `<div><label class="lb" for="${id}">${label}</label>${input}</div>`;
+}
 const photoBlock=(v,sq)=>`<div class="col" style="gap:10px">${v.img?`<div class="k" style="padding:0;overflow:hidden${sq?";max-width:200px":""}"><div class="${sq?"pic":"ncv"}"><img src="${esc(v.img)}" alt="" onerror="this.remove()"></div></div>`:""}<label class="bt o" style="display:flex;align-items:center;justify-content:center;cursor:pointer">${v.img?"Заменить фото":"Выбрать фото с телефона"}<input type="file" id="f_file" accept="image/*" hidden></label>${v.img?'<button class="ch" data-act="rmimg" style="align-self:flex-start">Убрать фото</button>':""}</div>`;
 const tile=(s,t,d)=>`<button class="k" style="text-align:left" data-sub="${s}"><b>${t}</b><div class="m" style="margin-top:4px">${d}</div></button>`;
 Object.assign(V,{
@@ -2715,16 +2865,17 @@ return `${hdr("Экран баристы")}<div class="m" style="line-height:1.5
 <div class="bar2"><i id="bcb" style="width:${BC.code?Math.min(100,left/CODE_TTL*100):0}%"></i></div><div class="m" style="text-align:center">Код действует ещё <b id="bct">${left}</b> с</div>
 <button class="bt o" data-act="newqr">Обновить код сейчас</button>`},
 news:()=>`${hdr("Новости")}${sortN().map(x=>newsCard(x,1)).join("")}`,
-newsitem:()=>{const x=NEWS.find(n=>n.id===S.p);if(!x)return hdr("Новость");const d=dd(x.date);return `${hdr("Новость")}<div class="k" style="padding:0;overflow:hidden">${cover(x)}<div class="col" style="padding:18px 20px 22px;gap:10px"><div class="m">${d.n} ${d.m}</div><b style="font-size:18px">${esc(x.title)}</b><div style="white-space:pre-wrap;line-height:1.5">${esc(x.text)}</div></div></div>`},
-admin:()=>`${hdr("Администратор")}${NOTE}${tile("anews","Новости","Добавить и изменить новости на главной")}${tile("amenu","Меню","Позиции, цены, описания и фото")}${tile("aevents","Вечера","Название, дата и время")}`,
+newsitem:()=>{const x=NEWS.find(n=>n.id===S.p);if(!x)return hdr("Новость");const d=dd(x.date);return `${hdr("Новость")}<div class="k" style="padding:0;overflow:hidden">${cover(x)}<div class="col" style="padding:18px 20px 22px;gap:10px"><div class="m">${d.n} ${d.m}</div><b style="font-size:18px">${esc(x.title)}</b><div style="white-space:pre-wrap;line-height:1.5">${esc(x.text)}</div>${x.action==="events"?'<button class="bt" data-go="events">Смотреть мероприятия</button>':""}</div></div>`},
+admin:()=>`${hdr("Администратор")}${NOTE}${tile("anews","Новости","Добавить и изменить новости на главной")}${tile("amenu","Меню","Позиции, цены, описания и фото")}${tile("aevents","Вечера","Афиша, фото и способы записи")}`,
 anews:()=>`${hdr("Новости")}${sortN().map(x=>rowA(x.title,(x.pin?"Закреплено · ":"")+x.date,"news",NEWS.indexOf(x))).join("")||'<div class="m">Новостей пока нет</div>'}${addBar("news","Добавить новость")}`,
 abook:()=>{const e=EVENTS.find(x=>x.id===S.p);if(!e)return hdr("Брони");const d=dd(e.date),rows=(S.bk||[]).filter(r=>r.event_id===e.id),bs=new Set();rows.forEach(r=>r.seats.forEach(x=>bs.add(x)));
 const tbl=S.bk===null?'<div class="m">Загружаем…</div>':rows.length?rows.map(r=>{const nm=esc(r.name||"Без имени"),url=r.username?"https://t.me/"+r.username:"tg://user?id="+r.user_id,tb=[...new Set(r.seats.map(x=>x.slice(0,-1)))];
 return `<div class="k row sb" style="gap:10px"><div style="min-width:0;flex:1"><b style="display:block;overflow:hidden;text-overflow:ellipsis">${nm}</b><div class="m">${r.username?"@"+esc(r.username):"нет username, ссылка может не открыться"}</div><div style="margin-top:4px;font-size:14px">${isWhole(r.seats)?"Весь стол "+tableOf(r.seats[0]):"Места: "+r.seats.slice().sort().join(", ")} <span class="m">(${tb.map(t=>"стол "+t).join(", ")})</span></div></div><button class="ch on" data-act="tglink" data-p="${esc(url)}">Написать</button></div>`}).join(""):'<div class="m">Пока никто не записался через приложение</div>';
 return `${hdr("Брони")}<div class="dk" style="padding:12px 16px"><b>${esc(e.title)}${e.tag?" · "+esc(e.tag.toLowerCase()):""}</b><div class="m">${d.w}, ${d.n} ${d.m} · ${e.time}</div></div>${mapSvg(e,bs)}<div class="row sb">${lg("f","Свободно")}${lg("s","Бронь гостей")}${lg("o","Занято вручную")}</div><div class="row sb"><h2 class="st">Кто записался</h2><span class="m">${S.bk?bs.size+" "+pl(bs.size,["место","места","мест"]):""}</span></div>${tbl}`},
 amenu:()=>{if(!MENU[S.acat])S.acat=Object.keys(MENU)[0];return `${hdr("Меню")}<div class="row hs" style="gap:8px">${Object.keys(MENU).map(k=>`<button class="ch ${k===S.acat?"on":""}" data-act="acat" data-p="${esc(k)}">${esc(k)}</button>`).join("")}<button class="ch" data-act="aform" data-p="cat" data-i="-1">+ Категория</button></div>${MENU[S.acat].map((x,i)=>rowA(x.n,esc(fmtP(x)),"item",i)).join("")||'<div class="m">В категории пока пусто</div>'}${addBar("item","Добавить позицию")}`},
-aevents:()=>`${hdr("Вечера")}${EVENTS.map((e,i)=>`<div class="col" style="gap:6px">${rowA(e.title,e.date+" · "+e.time,"event",i)}<button class="bt o" data-act="abk" data-p="${esc(e.id)}">Брони и карта мест</button></div>`).join("")}${addBar("event","Добавить вечер")}`,
-form:()=>{const F=FORMS[S.form.kind],v=S.form.v;return `${hdr(F.t)}${S.msg?`<div class="msg bad" role="alert">${S.msg[1]}</div>`:""}${F.f.map(f=>(f[0]==="img"&&String(v.img||"").startsWith("data:"))?"":f[2]==="bool"?`<button class="ch ${v[f[0]]?"on":""}" data-act="ftog" data-p="${f[0]}" style="align-self:flex-start">${f[1]}${v[f[0]]?": да":""}</button>`:`<div><label class="lb" for="f_${f[0]}">${f[1]}</label>${f[2]==="area"?`<textarea id="f_${f[0]}" class="fl" rows="5">${esc(v[f[0]]||"")}</textarea>`:`<input id="f_${f[0]}" class="fl" type="${f[2]==="date"?"date":"text"}" value="${esc(v[f[0]]||"")}">`}</div>`).join("")}${S.form.kind==="news"||S.form.kind==="item"?photoBlock(v,S.form.kind==="item"):""}<div class="sticky"><button class="bt" data-act="fsave">Сохранить</button></div>`}
+aevents:()=>`${hdr("Вечера")}${EVENTS.filter(e=>!e.hidden).sort(EventRules.compare).map(e=>`<div class="col" style="gap:6px">${rowA(e.title,esc(eventDate(e))+" · "+eventStatus[EventRules.status(e)],"event",EVENTS.indexOf(e))}${EventRules.bookingMethod(e)==="app"?`<button class="bt o" data-act="abk" data-p="${esc(e.id)}">Брони и карта мест</button>`:""}</div>`).join("")}${addBar("event","Добавить мероприятие")}`,
+form:()=>{const kind=S.form.kind,F=FORMS[kind],v=S.form.v;return `${hdr(F.t)}${S.msg?`<div class="msg bad" role="alert">${esc(S.msg[1])}</div>`:""}${F.f.map(field=>formField(field,v)).join("")}${kind!=="cat"?photoBlock(v,kind==="item"):""}<div class="sticky"><button class="bt" data-act="fsave">Сохранить</button></div>`}
+
 });
 
 /* ===== Профиль ===== */
@@ -2735,7 +2886,7 @@ const bk=Object.keys(DB.book).filter(k=>EVENTS.some(e=>e.id===k)&&(DB.book[k]||[
 return{rw,best,fav,visits:v.length,first:v[0],bk}}
 const tgl2=(k,l,sub)=>`<div class="row sb"><div style="min-width:0"><b>${l}</b><div class="m">${sub}</div></div><button class="tgl ${CFG[k]?"on":""}" role="switch" aria-checked="${!!CFG[k]}" aria-label="${l}" data-act="ptog" data-p="${k}"><i></i></button></div>`;
 V.profile=()=>{const u=inTg&&tg.initDataUnsafe&&tg.initDataUnsafe.user,nm=u&&u.first_name?u.first_name:"Гость",st=stats(),sk=streak();
-const mine=st.bk.map(k=>{const e=EVENTS.find(x=>x.id===k),d=dd(e.date),b=DB.book[k],n=b.length,tb=[...new Set(b.map(x=>x.slice(0,-1)))].join(", ");return `<div class="k col" style="gap:14px"><div class="row"><div class="dt"><b>${d.n}</b><span>${d.ms}</span></div><div style="min-width:0"><b>${esc(e.title)}</b><div class="m" style="margin-top:2px">${d.w}, ${e.time} · ${isWhole(b)?"весь стол "+tb:n+" "+pl(n,["место","места","мест"])+", стол "+tb}</div></div></div><div class="row" style="gap:8px"><button class="bt o" style="height:42px;font-size:14px" data-act="ev" data-p="${e.id}">Изменить</button><button class="bt o" style="height:42px;font-size:14px;color:var(--mu);border-color:var(--bd2)" data-act="cancelp" data-p="${e.id}">Отменить</button></div></div>`}).join("");
+const mine=st.bk.map(k=>{const e=EVENTS.find(x=>x.id===k),d=dd(e.date),b=DB.book[k],n=b.length,tb=[...new Set(b.map(x=>x.slice(0,-1)))].join(", ");return `<div class="k col" style="gap:14px"><div class="row"><div class="dt"><b>${d.n}</b><span>${d.ms}</span></div><div style="min-width:0"><b>${esc(e.title)}</b><div class="m" style="margin-top:2px">${d.w}, ${e.time} · ${isWhole(b)?"весь стол "+tb:n+" "+pl(n,["место","места","мест"])+", стол "+tb}</div></div></div><div class="row" style="gap:8px"><button class="bt o" style="height:42px;font-size:14px" data-act="${EventRules.canBook(e)?"ev":"eventopen"}" data-p="${esc(e.id)}">${EventRules.canBook(e)?"Изменить":"Подробнее"}</button><button class="bt o" style="height:42px;font-size:14px;color:var(--mu);border-color:var(--bd2)" data-act="cancelp" data-p="${e.id}">Отменить</button></div></div>`}).join("");
 const hist=DB.hist.slice(0,5).map((x,i)=>`<div class="row sb" style="padding:10px 0;${i?"border-top:1px solid var(--bd)":""}"><span style="font-size:14px">${x.n}</span><span class="m">${x.d}</span></div>`).join("");
 return `<h1 class="h">Профиль</h1>
 <div class="k row" style="gap:16px"><div class="av">${esc(nm[0].toUpperCase())}</div><div style="min-width:0"><b style="font-size:18px">${esc(nm)}</b><div class="m" style="margin-top:2px">${u&&u.username?"@"+esc(u.username)+" · ":""}${st.first?"с нами с "+dd(st.first).n+" "+dd(st.first).m:"пока без визитов"}</div></div></div>
@@ -2752,36 +2903,48 @@ ${inTg&&!STAFF&&!SCONF?`<div class="m">Ваш Telegram ID: ${uid()}</div>`:""}`}
 
 /* ===== Навигация и отрисовка ===== */
 let lastKey="";
-function render(){if(["admin","anews","amenu","aevents","form"].includes(S.sub)&&!isAdmin())S.sub=null;if(S.sub==="barista"&&!STAFF)S.sub=null;const v=$("#view"),key=S.tab+"|"+S.sub;
-v.innerHTML=V[S.sub||S.tab]();v.classList.toggle("sub",!!S.sub);
+let menuScroll=0, eventBack=null;
+function render(){if(["admin","anews","amenu","aevents","abook","form"].includes(S.sub)&&!isAdmin())S.sub=null;if(S.sub==="barista"&&!STAFF)S.sub=null;const v=$("#view"),key=S.tab+"|"+S.sub;
+const previousCategories=$("#menu-categories");
+if(previousCategories)menuScroll=previousCategories.scrollLeft;
+v.innerHTML=V[S.sub||S.tab]();
+const categories=$("#menu-categories");
+if(categories)categories.scrollLeft=menuScroll;
+v.classList.toggle("sub",!!S.sub);
 if(key!==lastKey){v.classList.remove("enter");void v.offsetWidth;v.classList.add("enter");window.scrollTo(0,0);lastKey=key}
 const tb=$("#tabs");tb.style.display=S.sub?"none":"flex";
 tb.innerHTML=TABS.map(t=>t[0]==="home"?`<button class="hb ${S.tab==="home"?"on":""}" data-go="home" aria-label="Главная"><span class="hc">${ic(t[2],26)}</span><span style="margin-top:2px">${t[1]}</span></button>`:`<button class="${t[0]===S.tab?"on":""}" data-go="${t[0]}">${ic(t[2])}${t[1]}</button>`).join("");
 if(inTg){S.sub?tg.BackButton.show():tg.BackButton.hide()}
 if(S.sub==="barista"&&!btm){btm=setInterval(baristaTick,1000);baristaTick()}}
-function back(){if(!S.sub){S.tab="home";return}S.sel=[];S.msg=null;S.sub=S.sub==="form"?S.form.b:({anews:"admin",amenu:"admin",aevents:"admin",abook:"aevents"}[S.sub]||null)}
+function back(){if(!S.sub){S.tab="home";return}S.sel=[];S.msg=null;S.sub=S.sub==="form"?S.form.b:({anews:"admin",amenu:"admin",aevents:"admin",abook:"aevents",seats:eventBack}[S.sub]||null)}
 async function bookNow(){if(BUSY)return;const id=S.p,sel=S.sel.slice();
+if(!sel.length||!EventRules.canBook(findEvent(id))){
+  toast("Бронирование недоступно");render();return;
+}
 if(!inTg){DB.book[id]=sel;save();S.sub="done";render();return}
 BUSY=true;try{const r=await api("book",{event_id:id,seats:sel});if(r.content)applyContent(r);
 if(r.error){toast(r.error);S.sel=sel.filter(x=>!taken(EVENTS.find(e=>e.id===id)||{}).includes(x))}else S.sub="done"}catch(e){toast("Нет связи с сервером. Попробуйте ещё раз")}BUSY=false;render()}
 async function cancelEv(id,after){if(BUSY)return;if(!inTg){delete DB.book[id];save();after();render();return}
 BUSY=true;try{const r=await api("cancel",{event_id:id});if(r.content){applyContent(r);after()}else toast(r.error||"Не удалось отменить")}catch(e){toast("Нет связи с сервером")}BUSY=false;render()}
-function pickTable(n){const ev=EVENTS.find(x=>x.id===S.p);if(!ev)return;const o=new Set(taken(ev)),ss=tableSeats(n);if(ss.some(x=>o.has(x))){toast("За этим столом уже есть занятые места. Выберите свободные места по одному");return}S.sel=S.sel.length&&tableOf(S.sel[0])===n?[]:ss}
+function pickTable(n){const ev=findEvent(S.p);if(!EventRules.canBook(ev))return;const o=new Set(taken(ev)),ss=tableSeats(n);if(ss.some(x=>o.has(x))){toast("За этим столом уже есть занятые места. Выберите свободные места по одному");return}S.sel=S.sel.length&&tableOf(S.sel[0])===n?[]:ss}
 document.addEventListener("click",e=>{
 const sx=e.target.closest("[data-seat]");
-if(sx){if(sx.dataset.st==="o"){toast("Это место уже занято");return}const id=sx.dataset.seat;{if(S.sel.length>MAXS)S.sel=[];const i=S.sel.indexOf(id);if(i>=0)S.sel.splice(i,1);else if(S.sel.length<MAXS)S.sel.push(id);else toast("Можно выбрать не больше "+MAXS+" мест")}render();return}
+if(sx){if(!EventRules.canBook(findEvent(S.p)))return;if(sx.dataset.st==="o"){toast("Это место уже занято");return}const id=sx.dataset.seat;{if(S.sel.length>MAXS)S.sel=[];const i=S.sel.indexOf(id);if(i>=0)S.sel.splice(i,1);else if(S.sel.length<MAXS)S.sel.push(id);else toast("Можно выбрать не больше "+MAXS+" мест")}render();return}
 const tx=e.target.closest("[data-table]");if(tx){pickTable(tx.dataset.table);return render()}
 const t=e.target.closest("[data-go],[data-act],[data-sub]");if(!t)return;const d=t.dataset,a=d.act;
-if(d.go){S.tab=d.go;S.sub=null}
+if(d.go){S.tab=d.go;S.sub=null;eventBack=null}
 else if(d.sub){S.sub=d.sub;S.msg=null}
 else if(a==="back")back();
-else if(a==="ev"){S.p=d.p;S.sel=(DB.book[d.p]||[]).slice();S.sub="seats"}
+else if(a==="eventopen"){S.p=d.p;S.sub="eventitem"}
+else if(a==="direct"){const event=findEvent(d.p);if(event&&EventRules.bookingMethod(event)==="direct"&&EventRules.status(event)!=="ended")open(INSTAGRAM_URL);return}
+else if(a==="instagram"){if(isInstagram(d.p))open(d.p);return}
+else if(a==="ev"){if(!EventRules.canBook(findEvent(d.p)))return;eventBack=S.sub;S.p=d.p;S.sel=(DB.book[d.p]||[]).slice();S.sub="seats"}
 else if(a==="clear")S.sel=[];
 else if(a==="book"){bookNow();return}
 else if(a==="cancel"){cancelEv(S.p,()=>{S.sub=null});return}
 else if(a==="cancelp"){const m="Отменить запись на этот вечер?",id=d.p,ok=()=>cancelEv(id,()=>{});(inTg&&tg.showConfirm)?tg.showConfirm(m,y=>y&&ok()):(confirm(m)&&ok());return}
-else if(a==="wait"){DB.wait[d.p]=1;save()}
-else if(a==="cat")S.cat=d.p;
+else if(a==="wait"){if(!EventRules.canBook(findEvent(d.p)))return;DB.wait[d.p]=1;save()}
+else if(a==="cat"){selectCategory(d.p);return}
 else if(a==="rtt")S.rtt=d.p;
 else if(a==="route")open(routeUrl());
 else if(a==="gmap")open(gmapUrl());
@@ -2792,11 +2955,17 @@ else if(a==="newsopen"){S.p=d.p;S.sub="newsitem"}
 else if(a==="acat")S.acat=d.p;
 else if(a==="aform"){const i=+d.i;S.form={kind:d.p,i:i,v:src(d.p,i),b:FORMS[d.p].b};S.msg=null;S.sub="form"}
 else if(a==="rmimg"){rf();S.form.v.img=""}
-else if(a==="abk"){S.p=d.p;S.bk=null;S.sub="abook";S.msg=null;render();api("adminbookings").then(r=>{S.bk=r.rows||[];if(r.error)toast(r.error);if(S.sub==="abook")render()}).catch(()=>{S.bk=[];toast("Нет связи с сервером");if(S.sub==="abook")render()});return}
+else if(a==="abk"){if(!inTg){toast("Данные о бронированиях доступны в Telegram");return}S.p=d.p;S.bk=null;S.sub="abook";S.msg=null;render();api("adminbookings").then(r=>{S.bk=r.rows||[];if(r.error)toast(r.error);if(S.sub==="abook")render()}).catch(()=>{S.bk=[];toast("Нет связи с сервером");if(S.sub==="abook")render()});return}
 else if(a==="tglink"){const u=d.p;try{if(u.startsWith("https://t.me/")&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,"_blank")}catch(e){window.open(u,"_blank")}}
 else if(a==="ftog"){rf();S.form.v[d.p]=S.form.v[d.p]?0:1}
 else if(a==="fsave")fsave();
-else if(a==="adel"){const i=+d.i,k=d.p,m="Удалить? Это действие нельзя отменить.",ok=()=>{if(k==="news")NEWS.splice(i,1);else if(k==="event")EVENTS.splice(i,1);else MENU[S.acat].splice(i,1);saveCT(k==="news"?"news":k==="event"?"events":"menu");render()};(inTg&&tg.showConfirm)?tg.showConfirm(m,y=>y&&ok()):(confirm(m)&&ok());return}
+else if(a==="adel"){const i=+d.i,k=d.p,id=k==="event"?EVENTS[i]?.id:k==="news"?NEWS[i]?.id:null,m="Удалить? Это действие нельзя отменить.",ok=()=>{if(k==="event"||k==="news"){
+  const list=k==="event"?EVENTS:NEWS, index=list.findIndex(x=>x.id===id);
+  if(index<0)return;
+  const record=list[index];
+  if(record.seedId||DECEMBER_2026[k==="event"?"events":"news"].some(x=>x.id===record.id))list[index]={...record,hidden:true};
+  else list.splice(index,1);
+}else MENU[S.acat].splice(i,1);saveCT(k==="news"?"news":k==="event"?"events":"menu");render()};(inTg&&tg.showConfirm)?tg.showConfirm(m,y=>y&&ok()):(confirm(m)&&ok());return}
 else if(a==="theme"){CFG.theme=d.p;LS.s("tcfg",CFG);applyTheme()}
 else if(a==="ptog"){CFG[d.p]=CFG[d.p]?0:1;LS.s("tcfg",CFG);applyTheme()}
 else if(a==="wipe"){const m="Отменить все ваши записи на вечера?",ok=async()=>{if(inTg){try{const r=await api("cancelall");if(r.content)applyContent(r);else if(r.error){toast(r.error);return}}catch(e){toast("Нет связи с сервером");return}}DB.book={};DB.wait={};save();render()};(inTg&&tg.showConfirm)?tg.showConfirm(m,y=>y&&ok()):(confirm(m)&&ok());return}
@@ -2826,9 +2995,9 @@ $("#cd").addEventListener("click",()=>{const OW=ratio>1.2?1280:900,c=document.cr
 c.getContext("2d").drawImage(im,-x/sc(),-y/sc(),W/sc(),H/sc(),0,0,c.width,c.height);closeCrop();done(c.toDataURL("image/jpeg",.82))})};
 im.src=src}
 document.addEventListener("change",e=>{const f=e.target;if(!f||f.id!=="f_file"||!f.files||!f.files[0])return;const file=f.files[0],rd=new FileReader();
-rd.onload=()=>{rf();const ratio=S.form&&S.form.kind==="item"?1:16/9;f.value="";
-cropPhoto(rd.result,ratio,du=>{if(!inTg){S.form.v.img=du;render();return}
-toast("Загружаем фото…");api("upload",{image:du}).then(r=>{if(r.url){S.form.v.img=r.url;render()}else toast(r.error||"Не удалось загрузить фото")}).catch(()=>toast("Нет связи с сервером"))})};rd.readAsDataURL(file)});
+const form=S.form;rd.onload=()=>{if(S.form!==form||S.sub!=="form")return;rf();const ratio=S.form.kind==="item"?1:16/9;f.value="";
+cropPhoto(rd.result,ratio,du=>{if(S.form!==form||S.sub!=="form")return;if(!inTg){form.v.img=du;render();return}
+toast("Загружаем фото…");api("upload",{image:du}).then(r=>{if(r.url){if(S.form===form&&S.sub==="form"){rf();form.v.img=r.url;render()}}else toast(r.error||"Не удалось загрузить фото")}).catch(()=>toast("Нет связи с сервером"))})};rd.readAsDataURL(file)});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.seat){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
 /* Запрет масштабирования */
 ["gesturestart","gesturechange","gestureend"].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
@@ -2836,7 +3005,37 @@ document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault
 document.addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
 try{window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(CFG.theme==="auto"){applyTheme();render()}})}catch(e){}
 if(inTg)tg.BackButton.onClick(()=>{back();render()});
-applyTheme();render();syncCloud();refreshMe().then(syncContent);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshMe().then(syncContent)});
+function showSnow(){
+  const snow=$("#snow"), today=EventRules.dayAt(Date.now());
+  snow.hidden=!SEASONAL_SNOW||today<"2026-12-01"||today>"2027-01-07";
+  if(!snow.hidden&&!snow.children.length){
+    for(let i=0;i<24;i++){
+      const flake=document.createElement("i");
+      flake.style.cssText=`--x:${(i*73)%100}%;--sz:${2+i%4}px;--a:${.28+(i%5)*.10};--speed:${13+(i*7)%13}s;--delay:-${(i*11)%23}s;--drift:${(i%2?1:-1)*(9+i%16)}px`;
+      snow.append(flake);
+    }
+  }
+  snow.classList.toggle("paused",document.hidden);
+}
+let eventTimer;
+function scheduleEventRefresh(){
+  clearTimeout(eventTimer);
+  if(document.hidden)return;
+  const now=Date.now(), today=EventRules.dayAt(now);
+  const midnight=EventRules.localInstant(new Date(Date.parse(today)+86400000).toISOString().slice(0,10),"00:00");
+  const changes=EVENTS.flatMap(e=>{const {start,end}=EventRules.bounds(e);return [start,end]});
+  const next=Math.min(midnight,...changes.filter(t=>t>now));
+  eventTimer=setTimeout(()=>{
+    showSnow();
+    if((!S.sub&&["home","events","profile"].includes(S.tab))||["eventitem","seats"].includes(S.sub))softRender();
+    scheduleEventRefresh();
+  },Math.max(0,next-now));
+}
+applyTheme();showSnow();render();syncCloud();refreshMe().then(syncContent);scheduleEventRefresh();
+document.addEventListener("visibilitychange",()=>{
+  showSnow();
+  if(!document.hidden){scheduleEventRefresh();softRender();refreshMe().then(syncContent)}
+});
 </script>
 </body>
 </html>
