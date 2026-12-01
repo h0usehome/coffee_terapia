@@ -2,6 +2,7 @@
 // личность гостя подтверждается подписью initData (токен бота хранится в секрете BOT_TOKEN).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { verifyInitData } from "./auth.ts";
+import { acceptedGuess, dailySchedule, minskDay } from "./words.ts";
 
 const BOT = (Deno.env.get("BOT_TOKEN") ?? "").trim();
 const ADMIN_IDS = (Deno.env.get("ADMIN_IDS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -10,7 +11,7 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 });
 
 const CODE_TTL_SEC = 120; // сколько живёт QR баристы
-const COOLDOWN_SEC = 300; // не чаще одной кружки в 5 минут по QR/коду с чека
+const answerFor = dailySchedule(Deno.env.get("TERAPIA_WORD_SEED")?.trim() || BOT || "unconfigured");
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 const cors = {
@@ -38,12 +39,37 @@ async function me(id: number, s: { staff: boolean; configured: boolean }) {
     .from("terapia_visits")
     .select("created_at", { count: "exact" })
     .eq("user_id", id)
+    .is("voided_at", null)
     .order("created_at", { ascending: false })
     .limit(1000);
   const rows = data ?? [];
   const visits = [...new Set(rows.map((r) => minskDate(r.created_at)))].reverse();
   const hist = rows.slice(0, 20).map((r) => ({ d: minskDate(r.created_at), n: "Кружка добавлена" }));
   return { cups: count ?? rows.length, visits, hist, staff: s.staff, staffConfigured: s.configured };
+}
+
+async function story(
+  userId: number,
+  options: { day?: string; guess?: string; turn?: number; ack?: string[] } = {},
+) {
+  const answer = await answerFor;
+  for (let retry = 0; retry < 2; retry++) {
+    const today = minskDay();
+    const { data, error } = await sb.rpc("terapia_story_state", {
+      p_user_id: userId, p_day: today, p_answer: answer(today),
+      p_ack: options.ack ?? [],
+      p_guess: options.day === today ? options.guess ?? null : null,
+      p_turn: options.turn ?? null,
+    });
+    if (error) {
+      console.error("terapia_story_state", error.code);
+      return null;
+    }
+    if (data?.retry) continue;
+    if (data && options.guess && options.day !== today) data.game.error = "Уже наступил новый день";
+    return data;
+  }
+  return null;
 }
 
 async function contentState(uid: number) {
@@ -90,46 +116,46 @@ Deno.serve(async (req) => {
   });
   const s = await staffInfo(user.id);
 
-  if (body.action === "me") return json({ me: await me(user.id, s) });
+  if (body.action === "me") {
+    const [person, collection] = await Promise.all([me(user.id, s), story(user.id)]);
+    return json({ me: person, story: collection });
+  }
+
+  if (body.action === "story" || body.action === "story_ack") {
+    const ack = body.action === "story_ack" && Array.isArray(body.cards)
+      ? body.cards.filter((id: unknown) => typeof id === "string" && /^[a-z0-9-]{1,24}$/.test(id)).slice(0, 32)
+      : [];
+    const collection = await story(user.id, { ack });
+    return collection ? json({ story: collection }) : fail("Коллекция временно недоступна", 503);
+  }
+
+  if (body.action === "word_guess") {
+    const guess = acceptedGuess(body.guess);
+    if (!guess) return fail("Этого слова нет в словаре. Попытка сохранена");
+    if (typeof body.day !== "string" || !Number.isInteger(body.turn) || body.turn < 0 || body.turn > 5) {
+      return fail("Обновите игру и попробуйте снова", 400);
+    }
+    const collection = await story(user.id, { day: body.day, guess, turn: body.turn });
+    return collection ? json({ story: collection }) : fail("Игра временно недоступна", 503);
+  }
 
   if (body.action === "redeem") {
     const code = String(body.code ?? "").replace(/\s+/g, "").toUpperCase();
     if (!code) return fail("Введите код с чека");
     if (code.length > 40) return fail("Код не найден. Проверьте и попробуйте снова");
-    const { data: row } = await sb.from("terapia_codes").select("*").eq("code", code).maybeSingle();
-    if (!row) return fail("Код не найден. Проверьте и попробуйте снова");
-    const now = new Date();
-
-    if (!row.reusable) {
-      if (row.used_at) return fail("Этот код уже использован");
-      if (row.expires_at && new Date(row.expires_at) < now) {
-        return fail("Срок действия кода истёк. Попросите бариста показать новый QR");
-      }
-      const since = new Date(now.getTime() - COOLDOWN_SEC * 1000).toISOString();
-      const { count } = await sb
-        .from("terapia_visits")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id)
-        .like("code", "TR-%")
-        .gt("created_at", since);
-      if ((count ?? 0) > 0) return fail("Кружка уже добавлена недавно. Следующую можно добавить через несколько минут");
-      // Атомарно «сжигаем» код: второй гость с тем же кодом получит отказ
-      const { data: claimed } = await sb
-        .from("terapia_codes")
-        .update({ used_by: user.id, used_at: now.toISOString() })
-        .eq("code", code)
-        .is("used_at", null)
-        .select()
-        .maybeSingle();
-      if (!claimed) return fail("Этот код уже использован");
+    await story(user.id);
+    const { data: status, error } = await sb.rpc("terapia_redeem_cup", { p_user_id: user.id, p_code: code });
+    if (error) return fail("Не удалось сохранить кружку. Попробуйте ещё раз");
+    switch (status) {
+      case "missing": return fail("Код не найден. Проверьте и попробуйте снова");
+      case "used": return fail("Этот код уже использован");
+      case "expired": return fail("Срок действия кода истёк. Попросите бариста показать новый QR");
+      case "cooldown": return fail("Кружка уже добавлена недавно. Следующую можно добавить через несколько минут");
+      case "ok": break;
+      default: return fail("Не удалось сохранить кружку. Попробуйте ещё раз");
     }
-
-    const { error } = await sb.from("terapia_visits").insert({ user_id: user.id, code });
-    if (error) {
-      if (!row.reusable) await sb.from("terapia_codes").update({ used_by: null, used_at: null }).eq("code", code);
-      return fail("Не удалось сохранить кружку. Попробуйте ещё раз");
-    }
-    return json({ me: await me(user.id, s) });
+    const [person, collection] = await Promise.all([me(user.id, s), story(user.id)]);
+    return json({ me: person, story: collection });
   }
 
   if (body.action === "newcode") {
@@ -142,6 +168,29 @@ Deno.serve(async (req) => {
     // Чистим старые неиспользованные коды
     await sb.from("terapia_codes").delete().eq("reusable", false).lt("expires_at", new Date(now.getTime() - 86400_000).toISOString());
     return json({ code, expires_at: expires });
+  }
+
+  if (body.action === "event_qr" || body.action === "event_checkin") {
+    const eventId = body.event_id;
+    if (typeof eventId !== "string" || !eventId.length || eventId.length > 120) return fail("Мероприятие не найдено", 400);
+    if (body.action === "event_qr") {
+      if (!s.staff) return fail("Нет доступа", 403);
+      const code = "EV-" + randomCode().slice(3) + randomCode().slice(3);
+      const { data, error } = await sb.rpc("terapia_issue_event_qr", { p_event_id: eventId, p_code: code });
+      if (error) return fail("Не удалось создать QR. Попробуйте ещё раз", 503);
+      return data ? json({ code, expires_at: data }) : fail("Подтверждение посещения сейчас закрыто");
+    }
+    const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+    if (!/^EV-[A-Z0-9]{12}$/.test(code)) return fail("Проверьте код с экрана сотрудника");
+    await story(user.id);
+    const { data, error } = await sb.rpc("terapia_confirm_attendance", {
+      p_user_id: user.id, p_event_id: eventId, p_code: code,
+    });
+    if (error) return fail("Не удалось сохранить визит. Попробуйте ещё раз", 503);
+    if (data === "closed") return fail("Подтверждение посещения сейчас закрыто");
+    if (data === "invalid") return fail("QR устарел или относится к другому событию. Попросите сотрудника показать новый код");
+    if (data !== "ok" && data !== "already") return fail("Не удалось сохранить визит");
+    return json({ attendance: data, story: await story(user.id) });
   }
 
   if (body.action === "content") return json(await contentState(user.id));

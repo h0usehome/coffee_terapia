@@ -38,7 +38,12 @@ const EventRules = (() => {
   const bookingMethod = e => e.booking || (e.kind ? "" : "app");
   const canBook = (e, now) => !!e && !e.hidden && bookingMethod(e) === "app"
     && (!e.kind || e.kind === "music") && status(e, now) !== "ended";
+  const checkIn = (e, now = Date.now()) => {
+    const { start, end } = bounds(e);
+    const opens = Number.isFinite(start) ? start - 3600000 : localInstant(e.date, "00:00");
+    return !e.hidden && now >= opens && now < end;
+  };
   const compare = (a, b) => a.date.localeCompare(b.date)
     || (validTime(a.time) ? a.time : "24:00").localeCompare(validTime(b.time) ? b.time : "24:00");
-  return {validTime, dayAt, localInstant, bounds, status, bookingMethod, canBook, compare};
+  return {validTime, dayAt, localInstant, bounds, status, bookingMethod, canBook, checkIn, compare};
 })();
