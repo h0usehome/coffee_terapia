@@ -2795,7 +2795,12 @@ function selectCategory(key){
 const uid=()=>{const u=inTg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;return u?u.id:null};
 const isAdmin=()=>inTg?ADMINS.includes(uid())||STAFF:location.search.indexOf("admin=1")>=0;
 const sortN=()=>NEWS.filter(x=>!x.hidden).sort((a,b)=>(b.pin||0)-(a.pin||0)||b.date.localeCompare(a.date));
-const cover=x=>`<div class="ncv">${artSvg(x.art||"cup")}${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">`:""}</div>`;
+const cover=x=>`<div class="ncv">${
+  x.img
+    ? `<img src="${esc(x.img)}" alt=""
+        loading="lazy" onerror="this.remove()">`
+    : artSvg(x.art||"cup")
+}</div>`;
 const newsCard=(x,w)=>{const d=dd(x.date);return `<button class="k ${w?"nl":"nc"}" data-act="newsopen" data-p="${x.id}">${cover(x)}<div class="nb"><div class="m">${x.pin?"Закреплено · ":""}${d.n} ${d.ms}</div><b style="display:block">${esc(x.title)}</b><div class="m nt">${esc(x.text)}</div></div></button>`};
 const newsBlock=()=>{const all=sortN(),n=all.slice(0,5);return n.length?`<div class="sec"><div class="row sb"><h2 class="st">Новости</h2>${all.length>1?'<button class="ch" data-sub="news">Все</button>':""}</div><div class="row hs" style="align-items:stretch">${n.map(x=>newsCard(x)).join("")}</div></div>`:""};
 const rowA=(t,sub,kind,i)=>`<div class="k row sb"><div style="min-width:0;flex:1"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t)}</b><div class="m">${sub}</div></div><button class="ch" data-act="aform" data-p="${kind}" data-i="${i}">Изменить</button><button class="ch" data-act="adel" data-p="${kind}" data-i="${i}">Удалить</button></div>`;
