@@ -48,8 +48,7 @@ const StoryUI = (() => {
       LS.s(key, pair[0]);
     }
     const [title, subtitle] = greeting.pair;
-    const index = { m: 34, d: 32, e: 31, n: 33 }[period];
-    return `<section class="ct-greeting ct-greeting-${period}">${art(index, "ct-greeting-art")}<div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div></section>`;
+    return `<header class="ct-greeting"><div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${achievementLink()}</header>`;
   }
 
   function summary() {
@@ -67,11 +66,14 @@ const StoryUI = (() => {
     return `<div class="ct-notice"><b>${ids.length ? "Новые открытки в коллекции" : "Твоя коллекция уже открыта"}</b><button class="ch" data-story="collection">Посмотреть</button></div>`;
   }
 
+  function achievementLink() {
+    return `<button class="ct-achievements" data-story="collection" aria-label="Открыть достижения" title="Достижения">${art(7)}</button>`;
+  }
   function wordSummary() {
     const daily = game();
-    const subtitle = daily?.finished ? "На сегодня всё. До завтра!" : daily?.eligible
-      ? "Кофе готов. Есть минутка подумать?" : "Сегодняшнее слово уже ждёт тебя";
-    return `<button class="ct-card ct-word-link" data-story="game">${art(35, "ct-word-art")}<span><strong>Слово дня</strong><span>${subtitle}</span></span>${chevron}</button>`;
+    const hint = daily?.finished ? "Сегодняшняя партия завершена" : daily?.eligible ? "Угадай слово из пяти букв" : "Откроется после сегодняшней кружки";
+    return `<button class="ct-card ct-word-link" data-story="game">${art(35)}<span><strong>Слово дня</strong><span>${hint}</span></span>${chevron}</button>`;
+
   }
 
   const heading = (title) => `<div class="ct-heading-row"><button class="ch ib" data-act="back" aria-label="Назад">${

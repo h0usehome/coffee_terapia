@@ -66,19 +66,11 @@ body {
   border-radius: 14px;
 }
 .ct-greeting {
-  display: grid;
-  grid-template-columns: minmax(70px, 28%) minmax(0, 1fr);
+  display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px 8px 8px;
-  border-radius: 20px;
-  background: var(--ct-paper);
 }
-.ct-home .ct-greeting { border: 1px solid var(--ct-edge); }
-.ct-greeting-m { background: color-mix(in srgb, var(--ct-paper), #e5a04c 10%); }
-.ct-greeting-d { background: color-mix(in srgb, var(--ct-paper), #80945f 16%); }
-.ct-greeting-e { background: color-mix(in srgb, var(--ct-paper), #cc8b56 18%); }
-.ct-greeting-n { background: color-mix(in srgb, var(--ct-paper), #949bb7 22%); }
+.ct-greeting > div { flex: 1; min-width: 0; }
 .ct-greeting h1, .ct-coffee-card h2, .ct-story-link strong, .ct-word-link strong,
 .ct-game-intro strong, .ct-result > strong, #view .ct-heading, #view:has(.ct-coffee-card) .st {
   font: bold clamp(21px, 5.5vw, 29px)/1.08 var(--ct-serif);
@@ -120,22 +112,11 @@ body {
 .ct-stamp.go { color: var(--ac); }
 .ct-stamp.g { color: var(--onac); --ct-cup-coffee: #794521; }
 .ct-primary { background: var(--ct-olive); color: var(--ct-action-ink); border-radius: 999px; height: auto; min-height: 44px; padding: 8px 14px; }
-.ct-card-reward {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 9px;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 6px 10px;
-  border: 1px solid var(--ct-edge);
-  border-radius: 12px;
-  background: var(--card);
-  text-align: start;
-}
-.ct-card-reward.ct-reward-ready { background: var(--ct-paper); }
+.ct-card-reward { display: flex; align-items: center; gap: 10px; }
 .ct-reward-icon {
   display: grid;
   place-items: center;
+  width: 34px;
   height: 34px;
   border-radius: 50%;
   background: var(--ct-paper);
@@ -273,3 +254,61 @@ body.noanim #ct-dialog { animation: none !important; }
 .ct-game-history ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .ct-game-history li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; padding-block: 6px; }
 .ct-game-history li + li { border-top: 1px solid var(--ct-edge); }
+
+@media (max-width: 350px) {
+  #view.ct-home { gap: 10px; padding-top: calc(10px + var(--sat)); }
+  .ct-home .ct-coffee-card { gap: 8px; padding: 11px; }
+  .ct-home .ct-greeting h1, .ct-home .ct-coffee-card h2 { font-size: 19px; }
+}
+
+.ct-mast { position: relative; display: grid; place-items: center; min-height: 48px; padding-inline: 48px; }
+.ct-achievements { position: relative; flex: none; width: 58px; height: 58px; padding: 3px; background: var(--card); border: 1px solid var(--ct-edge); border-radius: 50%; }
+.ct-achievements .ct-art { width: 100%; border-radius: 50%; }
+.ct-prize {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+  padding: 3px 6px 6px; color: var(--ct-olive); font-size: 14px;
+}
+.ct-prize strong::first-letter { text-transform: uppercase; }
+.ct-prize span { margin-left: auto; color: var(--ink); font-size: 13px; }
+.ct-prize:not(:last-child) { border-bottom: 1px solid var(--ct-edge); }
+.ct-home .ct-word-link { grid-template-columns: 52px 1fr 9px; padding: 10px 14px; }
+.ct-mini-grid, .ct-event-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.ct-mini, .ct-event-tile { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--ct-edge); border-radius: 14px; background: var(--card); text-align: left; overflow-wrap: anywhere; }
+.ct-mini { padding: 12px; align-items: flex-start; }
+.ct-mini small,.ct-event-text small,.ct-mini > span { font-size: 12px; color: var(--mu); }
+.ct-mini strong,.ct-event-text strong { font-size: 15px; line-height: 1.25; }
+.ct-mini > span { margin-top: auto; }
+.ct-quick .ct-mini { flex-direction: row; align-items: center; min-height: 44px; color: var(--ct-olive); }
+.ct-event-tile { display: grid; grid-template-rows: 1.1fr 1fr; overflow: hidden; padding: 0; gap: 0; }
+.ct-event-tile .ncv { aspect-ratio: auto; width: 100%; min-height: 92px; }
+.ct-event-text { display: grid; align-content: start; gap: 5px; padding: 10px; }
+#app.ct-admin-wide { max-width: 980px; }
+.ct-admin-tools,.ct-admin-list,.ct-admin-fields { display: grid; gap: 12px; }
+.ct-admin-tools { grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); align-items: stretch; }
+.ct-admin-tools .ch { align-self: end; }
+.ct-admin-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 12px; }
+.ct-admin-row > div { min-width: 0; overflow-wrap: anywhere; }
+.ct-admin-fields > * { min-width: 0; }
+@media (max-width: 520px) {
+  .ct-admin-row { grid-template-columns: auto 1fr; justify-items: start; }
+  .ct-admin-row > div { grid-column: 1 / -1; }
+}
+@media (min-width: 680px) {
+  .ct-admin-fields,.ct-admin-list { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+  .ct-admin-fields > div:has(textarea) { grid-column: 1 / -1; }
+}
+
+.ct-mini-grid:not(.ct-quick) strong {
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ct-mini-grid:not(.ct-quick) strong { -webkit-line-clamp: 3; }
+
+.ct-achievements::after {
+  content: "★"; position: absolute; bottom: -2px; right: -2px;
+  width: 18px; line-height: 18px; border-radius: 50%; background: var(--ct-olive);
+  color: var(--ct-action-ink); font-size: 12px; text-align: center;
+}
+
+.ct-admin-list { grid-auto-columns: minmax(0,1fr); }
+.ct-admin-list > * { min-width: 0; }
+.ct-admin-wide .ct-add-bar { background: transparent; box-shadow: none; }
