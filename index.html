@@ -2704,6 +2704,7 @@ function eventActions(e, status){
   const id=esc(e.id);
   if(EventRules.bookingMethod(e)==="direct")return `<button class="bt" data-act="direct" data-p="${id}">Записаться в Direct</button>`;
   if(!EventRules.canBook(e))return "";
+  if(!inTg)return '<p class="m">Чтобы забронировать столик, откройте мини-приложение в Telegram.</p>';
   if(DB.book[e.id])return `<button class="bt o" data-act="ev" data-p="${id}">Изменить запись</button>`;
   if(left(e)>0)return `<button class="bt" data-act="ev" data-p="${id}">Забронировать столик</button>`;
   if(DB.wait[e.id])return '<button class="bt o" disabled>Вы в листе ожидания</button>';
@@ -3002,7 +3003,7 @@ form:()=>{const kind=S.form.kind,F=FORMS[kind],v=S.form.v;return `${hdr(F.t)}${S
 function stats(){const v=[...new Set(DB.visits)].sort(),ws=[...new Set(v.map(widx))].sort((a,b)=>a-b);let best=0,run=0,p=null;ws.forEach(x=>{run=p!==null&&x===p+1?run+1:1;if(run>best)best=run;p=x});
 let rw=0;for(let n=1;n<=DB.cups;n++)if(REW[((n-1)%CUPS_MAX)+1])rw++;
 const wd=[0,0,0,0,0,0,0];v.forEach(x=>wd[new Date(x+"T12:00:00").getDay()]++);const mx=Math.max(...wd),fav=mx?["воскресенье","понедельник","вторник","среду","четверг","пятницу","субботу"][wd.indexOf(mx)]:"";
-const bk=Object.keys(DB.book).filter(k=>EVENTS.some(e=>e.id===k)&&(DB.book[k]||[]).length);
+const bk=(inTg?Object.keys(DB.book):[]).filter(k=>EVENTS.some(e=>e.id===k)&&(DB.book[k]||[]).length);
 return{rw,best,fav,visits:v.length,first:v[0],bk}}
 const tgl2=(k,l,sub)=>`<div class="row sb"><div style="min-width:0"><b>${l}</b><div class="m">${sub}</div></div><button class="tgl ${CFG[k]?"on":""}" role="switch" aria-checked="${!!CFG[k]}" aria-label="${l}" data-act="ptog" data-p="${k}"><i></i></button></div>`;
 V.profile=()=>{const u=inTg&&tg.initDataUnsafe&&tg.initDataUnsafe.user,nm=u&&u.first_name?u.first_name:"Гость",st=stats(),sk=streak();
@@ -3043,9 +3044,21 @@ async function bookNow(){if(BUSY)return;const id=S.p,sel=S.sel.slice();
 if(!sel.length||!EventRules.canBook(findEvent(id))){
   toast("Бронирование недоступно");render();return;
 }
-if(!inTg){DB.book[id]=sel;save();S.sub="done";render();return}
-BUSY=true;try{const r=await api("book",{event_id:id,seats:sel});if(r.content)applyContent(r);
-if(r.error){toast(r.error);S.sel=sel.filter(x=>!taken(EVENTS.find(e=>e.id===id)||{}).includes(x))}else S.sub="done"}catch(e){toast("Нет связи с сервером. Попробуйте ещё раз")}BUSY=false;render()}
+if(!inTg){toast("Бронирование доступно в Telegram");return}
+BUSY=true;
+try{
+  const r=await api("book",{event_id:id,seats:sel});
+  if(r.content)applyContent(r);
+  if(r.error){
+    toast(r.error);
+    S.sel=sel.filter(x=>!taken(findEvent(id)||{}).includes(x));
+  }else if(r.content&&Array.isArray(r.mine?.[id])&&sel.every(seat=>r.mine[id].includes(seat))){
+    S.sub="done";
+  }else{
+    toast("Не удалось подтвердить запись. Проверьте её в профиле");
+  }
+}catch(e){toast("Нет связи с сервером. Попробуйте ещё раз")}
+BUSY=false;render()}
 async function cancelEv(id,after){if(BUSY)return;if(!inTg){delete DB.book[id];save();after();render();return}
 BUSY=true;try{const r=await api("cancel",{event_id:id});if(r.content){applyContent(r);after()}else toast(r.error||"Не удалось отменить")}catch(e){toast("Нет связи с сервером")}BUSY=false;render()}
 function pickTable(n){const ev=findEvent(S.p);if(!EventRules.canBook(ev))return;const o=new Set(taken(ev)),ss=tableSeats(n);if(ss.some(x=>o.has(x))){toast("За этим столом уже есть занятые места. Выберите свободные места по одному");return}S.sel=S.sel.length&&tableOf(S.sel[0])===n?[]:ss}
@@ -3066,7 +3079,7 @@ else if(a==="scanevent"){
 else if(a==="eventopen"){S.p=d.p;S.sub="eventitem"}
 else if(a==="direct"){const event=findEvent(d.p);if(event&&EventRules.bookingMethod(event)==="direct"&&EventRules.status(event)!=="ended")open(INSTAGRAM_URL);return}
 else if(a==="instagram"){if(isInstagram(d.p))open(d.p);return}
-else if(a==="ev"){if(!EventRules.canBook(findEvent(d.p)))return;eventBack=S.sub;S.p=d.p;S.sel=(DB.book[d.p]||[]).slice();S.sub="seats"}
+else if(a==="ev"){if(!inTg||!EventRules.canBook(findEvent(d.p)))return;eventBack=S.sub;S.p=d.p;S.sel=(DB.book[d.p]||[]).slice();S.sub="seats"}
 else if(a==="clear")S.sel=[];
 else if(a==="book"){bookNow();return}
 else if(a==="cancel"){cancelEv(S.p,()=>{S.sub=null});return}
